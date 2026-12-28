@@ -1,0 +1,12 @@
+# build artifacts
+_build/
+__pycache__/
+*.py[cod]
+
+# local runtime config (generated from the templates)
+sample.list
+parameter.json
+
+# OS
+.DS_Store
+Thumbs.db
