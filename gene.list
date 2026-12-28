@@ -1,0 +1,18 @@
+# gene.list — 重点基因清单（模块 6「重点基因覆盖度」使用）
+#
+# 格式：每行一个基因名（gene symbol，需与 gene_gtf 注释中的 gene_name 一致）。
+# 流程会自动从 gene_gtf 定位这些基因的 gene_body / CDS / intron / 5'UTR / 3'UTR /
+# non-coding 区间并统计覆盖度，无需在此填写坐标。
+#
+# 以下 10 个基因为示例，可按需增删。
+
+TERT
+PKD1
+CHEK2
+SMN1
+PTPN11
+SCN2A
+NPM1
+CEBPA
+EPCAM
+CYP21A2
