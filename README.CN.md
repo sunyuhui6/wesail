@@ -1,0 +1,196 @@
+# WeSail
+
+**WeSail** 是一款全外显子组测序（WES）分析流程，基于 [WDL](https://openwdl.org/) 1.0 编写，由 [miniwdl](https://github.com/chanzuckerberg/miniwdl) 调度，在 Docker 或 Singularity 容器中运行。
+
+---
+
+## ✨ 特性
+
+- **完整 WES 分析**：数据质控（fastp）→ 可选下采样（seqtk）→ 比对（bwa-mem2）→ BAM 质控（MarkDuplicates / AlignmentSummary / InsertSize / 唯一比对率）→ 上靶率（PE/SE）→ 深度与覆盖度（mosdepth）→ HsMetrics → GC bias → 变异检测与评估（GATK + hap.py）→ 可选 Somatic Mutation（VarScan2）。
+- **精简报告**：只保留核心结果图表与表格，不含各模块的「指标说明」、「总结」与「联系人」模块。
+- **双语报告**：一次运行同时产出 `report.CN.html`（中文）与 `report.EN.html`（英文），共享同一份 `merge_result.xlsx` 与 `all.metrics.tsv`。
+- **报告三件套**：网页报告（中/英）＋ Excel 大表＋ TSV 明细。
+
+---
+
+## 📁 目录结构
+
+```
+wesail/
+├── wesail.wdl                # WDL 1.0 主流程
+├── run_wesail.py             # 启动器（sample.list + parameter.json + output_dir）
+├── prepare_reference.py      # 参考数据库准备器（生成索引 + parameter.json 半成品）
+├── parameter.template.json   # parameter.json 可基于该模板填写，也可基于上述 prepare_reference.py 的半成品填写
+├── sample.template.list      # 样本清单模板
+├── gene.list                 # 重点基因清单（模块 6 可选）
+├── scripts/                  # 流程内脚本（make_report.py / map_readcount.pl 等）
+└── README.CN.md / README.EN.md
+```
+
+---
+
+## 🚀 快速开始
+
+### 1. 获取分析环境（二选一）
+
+WeSail 的分析镜像名为 `wesail:1.0`。根据目标服务器是否有 Docker 权限，选择下面两种获取方式之一：
+
+> 获取渠道：`wesail-1.0.tar`（离线 tar 包）与 `wesail_1.0.sif`（离线 sif 文件）由 **MGI 试剂盒售后团队**提供，如需获取请联系 MGI 试剂盒的售后团队。
+
+#### 方式 A：Docker —— 离线 tar 包
+
+适用：服务器有 Docker 权限。由发布方 `docker save` 导出后交付，接收方本地导入：
+
+```bash
+docker load -i wesail-1.0.tar
+docker images | grep wesail   # 应看到 wesail:1.0
+```
+
+> 导入后镜像名即为 `wesail:1.0`，与 WDL 内置镜像名一致，无需额外配置。运行见第 3 步（不加 `--sif`）。
+
+#### 方式 B：Singularity —— 离线 sif 文件
+
+适用：服务器无 Docker（如集群 / HPC 节点）。直接使用发布方提供的 `wesail_1.0.sif`（约 5GB，已由发布方从镜像预转好），无需联网、无需任何转换：
+
+```bash
+ls -lh wesail_1.0.sif   # 确认拿到 sif 文件
+```
+
+> 运行见第 3 步，加 `--sif /path/to/wesail_1.0.sif` 即可，无需改 `parameter.json`。
+
+> 镜像已内置 bwa-mem2 / samtools / bcftools / GATK4 / Picard / fastp / mosdepth / seqtk / hap.py / rtg-tools / VarScan2 以及 python3(pandas/numpy/matplotlib/openpyxl) 等全部依赖。
+
+### 2. 准备输入
+
+- **sample.list**：4 列，制表符分隔 —— `sampleId  sampleName  fq1  fq2`（fq1/fq2 为测序 reads 的 R1/R2，支持 `.fq.gz`）。
+
+  ```
+  0901_42_200_UDB137	0901_42_200_UDB137	/path/xxx_1.fq.gz	/path/xxx_2.fq.gz
+  ```
+
+- **parameter.json**：复制 `parameter.template.json` 填写（见下文「输入文件说明」）。
+
+### 3. 运行
+
+```bash
+# 方式 A（Docker）
+python run_wesail.py sample.list parameter.json /path/to/output_dir
+
+# 方式 B（Singularity）
+python run_wesail.py sample.list parameter.json /path/to/output_dir --sif /path/to/wesail_1.0.sif
+
+# 后台稳定运行（服务器 / SSH 断连不中断，以方式 A 为例）
+setsid nohup python run_wesail.py sample.list parameter.json /path/to/output_dir > run.log 2>&1 &
+```
+
+> `setsid` 让进程脱离当前终端会话，即使 SSH 断开，分析也会在后台继续运行、不中断。
+
+### 4. 查看结果
+
+输出目录下得到：
+
+| 文件 | 说明 |
+|---|---|
+| `report.CN.html` | 中文网页报告（精简，核心结果） |
+| `report.EN.html` | 英文网页报告（精简，核心结果） |
+| `merge_result.xlsx` | 全指标大表 + 明细 sheet |
+| `all.metrics.tsv` | 全指标 TSV |
+
+---
+
+## 📝 输入文件说明
+
+### 1. sample.list
+
+四列、制表符分隔：
+
+1. `sample_id`：样本唯一 ID（用于引擎内部定位）；
+2. `sample_name`：报告展示用样本名；
+3. `fq1`：read1 的 FASTQ（`.fq` / `.fq.gz`）；
+4. `fq2`：read2 的 FASTQ。
+
+> `sample_id` 与 `sample_name` 可以一致（只需保证各样本唯一即可）。
+
+### 2. 准备参考数据库（首次使用，跑一次即可）
+
+**首次使用 WeSail 时，建议先运行一次 `prepare_reference.py`**——它会一步生成运行所需的全部数据库文件（`.fai` / `.dict` / bwa-mem2 index），并生成一个 `parameter.json` 半成品。
+
+先下载参考基因组（以 GRCh38 为例，也可跳过下载步骤，直接用本地已有的参考基因组）：
+
+```bash
+# 下载并解压参考基因组（得到 hg38.fa）
+wget https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz
+gzip -d hg38.fa.gz
+```
+
+然后一步生成数据库文件与 `parameter.json` 半成品：
+
+```bash
+# 有 docker
+python prepare_reference.py /path/to/hg38.fa /path/to/database
+
+# 无 docker（singularity）
+python prepare_reference.py /path/to/hg38.fa /path/to/database --sif wesail_1.0.sif
+```
+
+脚本会在 `/path/to/database` 下产出 `.fai`、`.dict`、bwa-mem2 index，并生成 `parameter.json`。
+
+> 该 `parameter.json` 是**半成品**：参考相关字段已自动填好，`wesail.proCov_bed` / `wesail.tarCov_bed` 为占位符，需你补充填写探针/靶区 bed，以及可选的 dbSNP / known indels / 真值集等。填完整后，**只要不更换参考基因组，这个 `parameter.json` 就无需再改**，后续每次运行只需更新 `sample.list` 即可。
+
+> 若使用 dbSNP / known indels（`.vcf.gz`），需先建立 tabix 索引：`tabix -p vcf xxx.vcf.gz`。
+
+### 3. parameter.json 关键字段
+
+| 字段 | 说明 |
+|---|---|
+| `wesail.proCov_bed` | 探针覆盖区（上靶率统计用） |
+| `wesail.tarCov_bed` | 靶区（覆盖度/均一性/变异检测区间） |
+| `wesail.reference_fasta` / `.fai` / `.dict` | 参考基因组及索引/字典（由 `prepare_reference.py` 自动生成） |
+| `wesail.bwa_mem2_index` | bwa-mem2 索引文件数组（由 `prepare_reference.py` 自动生成） |
+| `wesail.wes_call_var` | 变异检测总开关（true/false） |
+| `wesail.dbsnp_vcf` / `known_indels_vcf` | 变异注释 / BQSR 已知位点（可选） |
+| `wesail.truth_vcf` / `truth_bed` | 真值集（hap.py 评估用，可选） |
+| `wesail.gene_gtf` / `gene_list` | 重点基因覆盖度（模块 6，可选） |
+| `wesail.somatic_mutation` | `"yes"` 开启 Somatic Mutation（模块 7，可选） |
+| `wesail.bwa_mem2_extra_params` | 比对额外参数（留空 = bwa-mem2 默认） |
+| `wesail.threads` / `hc_threads` | 每样本线程数 |
+| `wesail.downsample_depth` | 目标下采样深度（0 = 关闭） |
+| `wesail.max_concurrent_samples` | 并发样本上限 |
+
+> 参考基因组、探针 BED、dbSNP 及真值集需使用同一基因组版本（如 GRCh38）。参考基因组由用户自行下载，索引与 `parameter.json` 由 `prepare_reference.py` 一次生成（见「准备参考数据库」）。
+
+---
+
+## 📊 报告内容（精简后）
+
+报告按模块展示核心结果，中文 `report.CN.html` 与英文 `report.EN.html` 内容一致、仅语言不同：
+
+1. **数据质控与下采样**（fastp / seqtk）：Read/Q20/Q30/GC、下采样前/后碱基量；
+2. **比对与捕获**：比对率 / 唯一比对率 / 重复率 / 上靶率 / 靶中靶；
+3. **覆盖度与均一性**：平均深度 / ≥1X…100X 覆盖 / Uniformity / Fold80；
+4. **GC bias**：AT/GC 分离度、Dropout、归一化覆盖曲线、碱基组成；
+5. **变异检测与评估**（可选）：SNP/InDel 计数、dbSNP 率、TiTv、Precision/Sensitivity/F-measure；
+6. **重点基因覆盖度**（可选）：基因 CDS 覆盖 heatmap；
+7. **Somatic Mutation 检测**（可选）：VarScan2 检出的 SNP/InDel 数。
+
+---
+
+## ❓ 常见问题
+
+- **换参考基因组**（如 T2T-YAO）：缺少 dbSNP / known-indels / 真值集时，在 `parameter.json` 中留空或删除对应字段即可——流程会自动跳过 BQSR / VariantMetrics / hap.py 评估，仅比对、覆盖度等核心分析不受影响。
+- **报错 `Sequence dictionaries are not the same size`**：dbSNP 与参考基因组的字典不一致，需用 GATK `UpdateVcfSequenceDictionary` 重建并重新 tabix。
+- **并发任务相互覆盖配置**：多个任务需用不同的 `output_dir` 隔离。
+
+---
+
+## 📦 依赖
+
+- Python 3.7+（启动器 `run_wesail.py` 宿主机侧运行，无需 pandas/matplotlib）；
+- miniwdl + Docker（或 Singularity / Apptainer + `.sif`）；
+- 分析容器镜像 `wesail:1.0`（Docker 路线：离线 tar 包导入；Singularity 路线：发布方提供的 `.sif` 文件）。
+
+---
+
+## 📄 License
+
+本项目采用 [MIT License](LICENSE)。
