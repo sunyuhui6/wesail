@@ -1,0 +1,196 @@
+# WeSail
+
+**WeSail** is a whole-exome sequencing (WES) analysis pipeline. It is written in [WDL](https://openwdl.org/) 1.0, orchestrated by [miniwdl](https://github.com/chanzuckerberg/miniwdl), and runs inside Docker or Singularity containers.
+
+---
+
+## ✨ Features
+
+- **Complete WES analysis**: data QC (fastp) → optional downsampling (seqtk) → alignment (bwa-mem2) → BAM QC (MarkDuplicates / AlignmentSummary / InsertSize / unique-mapping rate) → on-target rate (PE/SE) → depth & coverage (mosdepth) → HsMetrics → GC bias → variant calling & evaluation (GATK + hap.py) → optional somatic mutation detection (VarScan2).
+- **Slim report**: keeps only the core result tables and charts, without the per-module "metric documentation", the "Summary" module or the "Contact" module.
+- **Bilingual reports**: one run produces both `report.CN.html` (Chinese) and `report.EN.html` (English), sharing a single `merge_result.xlsx` and `all.metrics.tsv`.
+- **Report bundle**: web reports (CN/EN) + Excel workbook + TSV.
+
+---
+
+## 📁 Directory layout
+
+```
+wesail/
+├── wesail.wdl                # WDL 1.0 main workflow
+├── run_wesail.py             # launcher (sample.list + parameter.json + output_dir)
+├── prepare_reference.py      # reference-database builder (indexes + parameter.json skeleton)
+├── parameter.template.json   # parameter.json can be filled from this template, or from the skeleton produced by prepare_reference.py
+├── sample.template.list      # sample-list template
+├── gene.list                 # key-gene list (module 6, optional)
+├── scripts/                  # in-pipeline scripts (make_report.py, map_readcount.pl, ...)
+└── README.CN.md / README.EN.md
+```
+
+---
+
+## 🚀 Quick start
+
+### 1. Get the analysis environment (choose one)
+
+The WeSail analysis image is named `wesail:1.0`. Pick one of the two ways below, depending on whether the target server has Docker.
+
+> How to obtain the files: the `wesail-1.0.tar` (offline tarball) and `wesail_1.0.sif` (offline sif file) are provided by the **MGI reagent-kit after-sales team** — contact the MGI reagent-kit after-sales team to obtain them.
+
+#### Option A: Docker — offline tarball
+
+For servers with Docker. The distributor exports the image and hands over the file; the recipient imports it locally:
+
+```bash
+docker load -i wesail-1.0.tar
+docker images | grep wesail   # should show wesail:1.0
+```
+
+> After import, the image name is exactly `wesail:1.0`, matching the name baked into the WDL — no further configuration needed. See step 3 to run (no `--sif`).
+
+#### Option B: Singularity — offline sif file
+
+For servers without Docker (e.g. cluster / HPC nodes). Use the `wesail_1.0.sif` provided by the distributor (~5GB, pre-converted from the image) — no network, no conversion needed:
+
+```bash
+ls -lh wesail_1.0.sif   # confirm you have the sif file
+```
+
+> See step 3 to run — add `--sif /path/to/wesail_1.0.sif`, no `parameter.json` changes needed.
+
+> The image bundles bwa-mem2 / samtools / bcftools / GATK4 / Picard / fastp / mosdepth / seqtk / hap.py / rtg-tools / VarScan2 plus python3 (pandas/numpy/matplotlib/openpyxl) and all other dependencies.
+
+### 2. Prepare inputs
+
+- **sample.list**: 4 tab-separated columns — `sampleId  sampleName  fq1  fq2` (fq1/fq2 are R1/R2 FASTQ, `.fq.gz` supported).
+
+  ```
+  0901_42_200_UDB137	0901_42_200_UDB137	/path/xxx_1.fq.gz	/path/xxx_2.fq.gz
+  ```
+
+- **parameter.json**: copy `parameter.template.json` and fill it in (see "Input files" below).
+
+### 3. Run
+
+```bash
+# Option A (Docker)
+python run_wesail.py sample.list parameter.json /path/to/output_dir
+
+# Option B (Singularity)
+python run_wesail.py sample.list parameter.json /path/to/output_dir --sif /path/to/wesail_1.0.sif
+
+# stable background run (survives SSH disconnect; Option A shown)
+setsid nohup python run_wesail.py sample.list parameter.json /path/to/output_dir > run.log 2>&1 &
+```
+
+> `setsid` detaches the process from the current terminal session, so the analysis keeps running in the background even if the SSH connection drops.
+
+### 4. Inspect results
+
+The output directory contains:
+
+| File                | Description                             |
+| ------------------- | --------------------------------------- |
+| `report.CN.html`    | Chinese web report (slim, core results) |
+| `report.EN.html`    | English web report (slim, core results) |
+| `merge_result.xlsx` | full-metric workbook + detail sheets    |
+| `all.metrics.tsv`   | full-metric TSV                         |
+
+---
+
+## 📝 Input files
+
+### 1. sample.list
+
+Four tab-separated columns:
+
+1. `sample_id` — unique sample ID (used internally by the engine);
+2. `sample_name` — display name used in the report;
+3. `fq1` — read1 FASTQ (`.fq` / `.fq.gz`);
+4. `fq2` — read2 FASTQ.
+
+> `sample_id` and `sample_name` may be identical (just keep each sample unique).
+
+### 2. Prepare the reference database (first-time, run once)
+
+**On first use of WeSail, run `prepare_reference.py` once** — it generates all the database files needed (`.fai` / `.dict` / bwa-mem2 index) and a `parameter.json` skeleton in a single step.
+
+First download the reference genome (GRCh38 as an example; you may also skip the download and use a local reference genome you already have):
+
+```bash
+# download and decompress the reference genome (produces hg38.fa)
+wget https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz
+gzip -d hg38.fa.gz
+```
+
+Then generate the database files and the `parameter.json` skeleton in one step:
+
+```bash
+# with docker
+python prepare_reference.py /path/to/hg38.fa /path/to/database
+
+# without docker (singularity)
+python prepare_reference.py /path/to/hg38.fa /path/to/database --sif wesail_1.0.sif
+```
+
+The script writes `.fai`, `.dict` and the bwa-mem2 index under `/path/to/database`, and generates `parameter.json`.
+
+> This `parameter.json` is a **skeleton**: the reference-related fields are already filled in, while `wesail.proCov_bed` / `wesail.tarCov_bed` are placeholders for you to fill in, together with optional dbSNP / known indels / truth set. Once filled, **as long as you keep the same reference genome, this `parameter.json` needs no further changes** — for every later run you only update `sample.list`.
+
+> If you use dbSNP / known indels (`.vcf.gz`), index them first: `tabix -p vcf xxx.vcf.gz`.
+
+### 3. parameter.json (key fields)
+
+| Field                                       | Description                                                  |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `wesail.proCov_bed`                         | probe coverage region (on-target rate)                       |
+| `wesail.tarCov_bed`                         | target region (coverage/uniformity/variant-calling interval) |
+| `wesail.reference_fasta` / `.fai` / `.dict` | reference genome, index and dictionary (generated by `prepare_reference.py`) |
+| `wesail.bwa_mem2_index`                     | bwa-mem2 index file array (generated by `prepare_reference.py`) |
+| `wesail.wes_call_var`                       | variant-calling master switch (true/false)                   |
+| `wesail.dbsnp_vcf` / `known_indels_vcf`     | annotation / BQSR known sites (optional) |
+| `wesail.truth_vcf` / `truth_bed`            | truth set for hap.py evaluation (optional) |
+| `wesail.gene_gtf` / `gene_list`             | key-gene coverage (module 6, optional)                       |
+| `wesail.somatic_mutation`                   | `"yes"` enables somatic mutation (module 7, optional)        |
+| `wesail.bwa_mem2_extra_params`              | extra alignment args (empty = bwa-mem2 defaults)             |
+| `wesail.threads` / `hc_threads`             | threads per sample                                           |
+| `wesail.downsample_depth`                   | target downsampling depth (0 = off)                          |
+| `wesail.max_concurrent_samples`             | concurrent-sample limit                                      |
+
+> The reference genome, probe BEDs, dbSNP and truth set must all use the same genome build (e.g. GRCh38). The reference genome is downloaded by the user; the indexes and `parameter.json` are generated once by `prepare_reference.py` (see "Prepare the reference database").
+
+---
+
+## 📊 Report content (slim)
+
+The report shows core results module by module; `report.CN.html` and `report.EN.html` are identical except for language:
+
+1. **Data QC & downsampling** (fastp / seqtk): Read/Q20/Q30/GC, bases before/after downsampling;
+2. **Alignment & capture**: mapping rate / unique-mapping rate / duplication rate / on-target rate / target-in-bait;
+3. **Coverage & uniformity**: mean depth / ≥1X…100X coverage / Uniformity / Fold80;
+4. **GC bias**: AT/GC separation, dropout, normalized coverage curve, base composition;
+5. **Variant calling & evaluation** (optional): SNP/InDel counts, dbSNP rate, TiTv, Precision/Sensitivity/F-measure;
+6. **Key-gene coverage** (optional): per-gene CDS coverage heatmap;
+7. **Somatic mutation detection** (optional): VarScan2 SNP/InDel counts.
+
+---
+
+## ❓ FAQ
+
+- **Switching reference genomes** (e.g. T2T-YAO): if dbSNP / known-indels / truth set are unavailable, leave the corresponding fields empty or delete them in `parameter.json` — the pipeline will automatically skip BQSR / VariantMetrics / hap.py while alignment and coverage analyses remain unaffected.
+- **`Sequence dictionaries are not the same size`**: the dbSNP and reference dictionaries disagree; rebuild with GATK `UpdateVcfSequenceDictionary` and re-index with tabix.
+- **Concurrent tasks overwriting config**: use a distinct `output_dir` per task.
+
+---
+
+## 📦 Dependencies
+
+- Python 3.7+ (the `run_wesail.py` launcher runs on the host and does not need pandas/matplotlib);
+- miniwdl + Docker (or Singularity / Apptainer with a `.sif`);
+- analysis image `wesail:1.0` (Docker route: import an offline tarball; Singularity route: the `.sif` provided by the distributor).
+
+---
+
+## 📄 License
+
+This project is licensed under the [MIT License](LICENSE).
