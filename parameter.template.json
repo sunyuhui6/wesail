@@ -1,0 +1,47 @@
+{
+  "wesail.proCov_bed": "/path/to/kit/HcWES_20260715.proCov.bed",
+  "wesail.tarCov_bed": "/path/to/kit/HcWES_20260715.tarCov.bed",
+
+  "wesail.reference_fasta": "/path/to/database/GRCh38/GRCh38_no_alt.fa",
+  "wesail.reference_fai": "/path/to/database/GRCh38/GRCh38_no_alt.fa.fai",
+  "wesail.reference_dict": "/path/to/database/GRCh38/GRCh38_no_alt.dict",
+  "wesail.bwa_mem2_index": [
+    "/path/to/database/GRCh38/GRCh38_no_alt.fa.0123",
+    "/path/to/database/GRCh38/GRCh38_no_alt.fa.amb",
+    "/path/to/database/GRCh38/GRCh38_no_alt.fa.ann",
+    "/path/to/database/GRCh38/GRCh38_no_alt.fa.bwt.2bit.64",
+    "/path/to/database/GRCh38/GRCh38_no_alt.fa.pac"
+  ],
+
+  "wesail.wes_call_var": true,
+
+  "wesail.dbsnp_vcf": "/path/to/database/GRCh38/Homo_sapiens_assembly38.dbsnp138.vcf.gz",
+  "wesail.dbsnp_vcf_idx": "/path/to/database/GRCh38/Homo_sapiens_assembly38.dbsnp138.vcf.gz.tbi",
+  "wesail.known_indels_vcf": "/path/to/database/GRCh38/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz",
+  "wesail.known_indels_vcf_idx": "/path/to/database/GRCh38/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz.tbi",
+
+  "wesail.truth_vcf": "/path/to/database/GRCh38/giab_happy_truth/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz",
+  "wesail.truth_vcf_idx": "/path/to/database/GRCh38/giab_happy_truth/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi",
+  "wesail.truth_bed": "/path/to/database/GRCh38/giab_happy_truth/HG001_GRCh38_1_22_v4.2.1_benchmark.bed",
+  "wesail.ref_sdf_files": [
+    "/path/to/database/GRCh38/GRCh38_no_alt.sdf/mainIndex",
+    "/path/to/database/GRCh38/GRCh38_no_alt.sdf/<SDF目录内每个文件的完整路径，逐行列出>"
+  ],
+
+  "wesail.gene_gtf": "/path/to/database/GRCh38/hg38.refGene.gtf.gz",
+  "wesail.gene_list": "/path/to/gene.list",
+
+  "wesail.somatic_mutation": "no",
+
+  "wesail.bwa_mem2_extra_params": "",
+
+  "wesail.threads": 16,
+  "wesail.hc_threads": 8,
+
+  "wesail.downsample_depth": 100,
+  "wesail.random_downsample": true,
+  "wesail.ds_seed": 42,
+  "wesail.downsample_cpu": 1,
+
+  "wesail.max_concurrent_samples": 16
+}
