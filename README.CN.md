@@ -149,12 +149,10 @@ python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif we
 | `wesail.reference_fasta` / `.fai` / `.dict` | 参考基因组及索引/字典（由 `prepare_reference.py` 自动生成） |
 | `wesail.bwa_mem2_index` | bwa-mem2 索引文件数组（由 `prepare_reference.py` 自动生成） |
 | `wesail.wes_call_var` | 变异检测总开关（true/false） |
-| `wesail.dbsnp_vcf` / `known_indels_vcf` | 变异注释 / BQSR 已知位点（可选；GRCh38/hg38 坐标系） |
-| `wesail.dbsnp_vcf` | dbSNP b138：[Homo_sapiens_assembly38.dbsnp138.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.dbsnp138.vcf.gz) |
-| `known_indels_vcf` | Mills & 1000G 金标准 Indel：[Mills_and_1000G_gold_standard.indels.hg38.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz) |
-| `wesail.truth_vcf` / `truth_bed` | GIAB **NIST v4.2.1** 的 **HG001（NA12878）样本变异标准集**，在 GRCh38/hg38 参考坐标系下生成（可选；`truth_bed` 为高置信 benchmark BED，即 high-confidence bed） |
-| `wesail.truth_vcf` | [HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz) |
-| `truth_bed` | 高置信区间 BED：[HG001_GRCh38_1_22_v4.2.1_benchmark.bed](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.bed) |
+| `wesail.dbsnp_vcf` | dbSNP 变异注释位点 VCF（可选，需配套 `.tbi`）。以 hg38 为例：[Homo_sapiens_assembly38.dbsnp138.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.dbsnp138.vcf.gz)（dbSNP b138） |
+| `wesail.known_indels_vcf` | BQSR 已知 Indel 位点 VCF（可选，需配套 `.tbi`）。以 hg38 为例：[Mills_and_1000G_gold_standard.indels.hg38.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz)（Mills & 1000G 金标准） |
+| `wesail.truth_vcf` | 变异真值集 VCF（hap.py 评估用，可选，需配套 `.tbi`）。以 hg38 为例：[HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz)（GIAB **NIST v4.2.1** 的 **HG001 / NA12878 样本变异标准集**，在 `GRCh38_no_alt_analysis_set` 参考坐标系下生成） |
+| `wesail.truth_bed` | 真值集高置信区间 BED（high-confidence benchmark BED，hap.py 评估用，可选）。以 hg38 为例：[HG001_GRCh38_1_22_v4.2.1_benchmark.bed](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.bed)（同属上述 GIAB NIST v4.2.1 HG001 / NA12878 标准集，`GRCh38_no_alt_analysis_set` 坐标系） |
 | `wesail.gene_gtf` / `gene_list` | 重点基因覆盖度（模块 6，可选） |
 | `wesail.somatic_mutation` | `"yes"` 开启 Somatic Mutation（模块 7，可选） |
 | `wesail.bwa_mem2_extra_params` | 比对额外参数（留空 = bwa-mem2 默认） |
