@@ -151,16 +151,19 @@ python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif we
 | `wesail.wes_call_var` | 变异检测总开关（true/false） |
 | `wesail.dbsnp_vcf` | dbSNP 变异注释位点 VCF（可选，需配套 `.tbi`）。以 hg38 为例：[Homo_sapiens_assembly38.dbsnp138.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.dbsnp138.vcf.gz)（dbSNP b138） |
 | `wesail.known_indels_vcf` | BQSR 已知 Indel 位点 VCF（可选，需配套 `.tbi`）。以 hg38 为例：[Mills_and_1000G_gold_standard.indels.hg38.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz)（Mills & 1000G 金标准） |
-| `wesail.truth_vcf` | 变异真值集 VCF（hap.py 评估用，可选，需配套 `.tbi`）。以 hg38 为例：[HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz)（GIAB **NIST v4.2.1** 的 **HG001 / NA12878 样本变异标准集**，在 `GRCh38_no_alt_analysis_set` 参考坐标系下生成） |
+| `wesail.truth_vcf` | 变异真值集 VCF（hap.py 评估用，可选，需配套 `.tbi`）；填写后则开启变异评估功能（需同时填写 `wesail.truth_vcf_idx` 与 `wesail.truth_bed`）。以 hg38 为例：[HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz)（GIAB **NIST v4.2.1** 的 **HG001 / NA12878 样本变异标准集**，在 `GRCh38_no_alt_analysis_set` 参考坐标系下生成） |
+| `wesail.truth_vcf_idx` | `wesail.truth_vcf` 的 tabix 索引（`.tbi`）。以 hg38 为例：[HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi) |
 | `wesail.truth_bed` | 真值集高置信区间 BED（high-confidence benchmark BED，hap.py 评估用，可选）。以 hg38 为例：[HG001_GRCh38_1_22_v4.2.1_benchmark.bed](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.bed)（同属上述 GIAB NIST v4.2.1 HG001 / NA12878 标准集，`GRCh38_no_alt_analysis_set` 坐标系） |
 | `wesail.ref_sdf_files` | hap.py（rtg vcfeval）所需的参考 SDF 目录内全部文件（由 `prepare_reference.py` 自动生成并填入；仅在启用真值集变异评估时生效） |
 | `wesail.gene_gtf` | 基因结构注释 GTF（重点基因覆盖度，模块 6，可选，需与 `wesail.gene_list` 同时提供）。以 hg38 为例：[hg38.refGene.gtf.gz](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/genes/hg38.refGene.gtf.gz) |
 | `wesail.gene_list` | 重点基因清单（每行一个基因名，模块 6，可选，需与 `wesail.gene_gtf` 同时提供；无通用下载地址，按试剂盒/项目需求自行整理） |
-| `wesail.somatic_mutation` | `"yes"` 开启 Somatic Mutation（模块 7，可选） |
+| `wesail.somatic_mutation` | 体细胞突变检测总开关（true/false，默认 false；`"true"` 开启模块 7） |
 | `wesail.bwa_mem2_extra_params` | 比对额外参数（留空 = bwa-mem2 默认） |
-| `wesail.threads` / `hc_threads` | 每样本线程数 |
-| `wesail.downsample_depth` | 目标下采样深度（0 = 关闭） |
-| `wesail.max_concurrent_samples` | 并发样本上限 |
+| `wesail.threads` | 每样本比对线程数（默认 16） |
+| `wesail.hc_threads` | HaplotypeCaller 每样本线程数（默认 16） |
+| `wesail.downsample_depth` | 目标下采样深度（默认 230；0 = 关闭） |
+| `wesail.downsample_cpu` | DownsampleFq 的 CPU 预留 / I/O 限流值（默认 8） |
+| `wesail.max_concurrent_tasks` | 并发任务数上限（默认 48，对应 miniwdl `task_concurrency`，按 task 计数而非样本数） |
 
 > 上述每个 `.vcf.gz` 还需配套的 tabix 索引（`.tbi`，同目录下载，或用 `tabix -p vcf xxx.vcf.gz` 生成）。
 
