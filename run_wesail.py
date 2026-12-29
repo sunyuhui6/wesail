@@ -144,7 +144,7 @@ def main():
                     help="本地 sif 镜像路径。提供即走 singularity + 本地镜像缓存（完全离线、无需 registry）；"
                          "不提供则默认 docker 后端")
     ap.add_argument("--singularity-image-cache", default=None,
-                    help="singularity 镜像缓存目录（配合 --sif 或手动放置 sif；默认 ~/wesail_image_cache）")
+                    help="singularity 镜像缓存目录（配合 --sif 或手动放置 sif；默认 ~/images_cache）")
     ap.add_argument("--dry-run", action="store_true", help="只生成配置文件，打印命令后退出")
     args = ap.parse_args()
 
@@ -306,9 +306,22 @@ def main():
         image = params.get("wesail.docker") or _wdl_default_docker(args.wdl) \
             or DEFAULT_DOCKER_IMAGE
         cache_name = _sif_cache_name(image)
-        sif_cache_dir = os.path.abspath(
+        # normpath 折叠开头的 "//" 等多余斜杠；miniwdl 的 os.path.abspath 在 POSIX 下会保留 "//"
+        sif_cache_dir = os.path.normpath(os.path.abspath(
             args.singularity_image_cache or
-            os.path.join(os.path.expanduser("~"), "wesail_image_cache"))
+            os.path.join(os.path.expanduser("~"), "images_cache")))
+        # miniwdl 的 MINIWDL__SINGULARITY__IMAGE_CACHE 环境变量优先级高于 --cfg，
+        # 若指向别处会令本脚本复制进去的 sif 完全不被使用、退化为联网 pull。
+        # 启动 miniwdl 子进程时会把它强制覆盖为本次缓存目录（见下方 subprocess.call），
+        # 因此这里只提示、不中断，保证 --singularity-image-cache 始终说了算。
+        env_cache = os.environ.get("MINIWDL__SINGULARITY__IMAGE_CACHE", "").strip()
+        if env_cache:
+            env_cache_norm = os.path.normpath(
+                os.path.abspath(os.path.expandvars(os.path.expanduser(env_cache))))
+            if env_cache_norm != sif_cache_dir:
+                print(f"[run_wesail] 提示: 环境变量 MINIWDL__SINGULARITY__IMAGE_CACHE="
+                      f"{env_cache} 与本次镜像缓存目录 {sif_cache_dir} 不一致，"
+                      f"将在启动 miniwdl 时覆盖为 {sif_cache_dir}。")
         os.makedirs(sif_cache_dir, exist_ok=True)
         dst = os.path.join(sif_cache_dir, cache_name)
         if os.path.abspath(args.sif) == os.path.abspath(dst):
@@ -378,7 +391,14 @@ def main():
               "SIGHUP 导致流程中止（nohup 挡不住）。请用 "
               "setsid nohup ... & 或在 tmux/screen 会话里跑。")
 
-    ret = subprocess.call(cmd)
+    # 让 --singularity-image-cache 始终说了算：miniwdl 的 MINIWDL__* 环境变量
+    # 优先级高于 --cfg，父进程残留的旧缓存目录（如 wes_eval_image_cache）会让
+    # 离线 sif 命中失败、退化成联网 pull。这里在子进程里覆盖为本脚本本次计算的
+    # 缓存目录（而非仅仅 unset，顺带屏蔽 ~/.config/miniwdl.cfg 的旧值）。
+    child_env = os.environ.copy()
+    if sif_cache_dir:
+        child_env["MINIWDL__SINGULARITY__IMAGE_CACHE"] = sif_cache_dir
+    ret = subprocess.call(cmd, env=child_env)
     if ret != 0:
         sys.exit(ret)
 
