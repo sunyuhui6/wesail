@@ -26,6 +26,7 @@
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -46,8 +47,11 @@ def which(name):
 def build_cmd(args, ref_abs, db_abs, ref_base, dict_base, container_ref):
     """构造容器命令：挂载参考目录与数据库目录，跑 samtools/gatk/bwa-mem2。"""
     ref_dir = os.path.dirname(ref_abs)
+    # 用 bash -c（非登录 shell）并显式补 /opt/conda/bin：
+    # 镜像基于 micromamba/Debian，bash -lc 会加载 /etc/profile 把 PATH 重置为
+    # 系统默认路径，丢掉镜像 ENV 中的 /opt/conda/bin，导致 samtools/gatk/bwa-mem2 找不到。
     container_script = (
-        "set -e; cd /db; "
+        "export PATH=/opt/conda/bin:$PATH; set -e; cd /db; "
         f"samtools faidx {container_ref} -o /db/{ref_base}.fai && "
         "gatk --java-options '-Xmx6g' CreateSequenceDictionary "
         f"-R {container_ref} -O /db/{dict_base}.dict && "
@@ -60,13 +64,13 @@ def build_cmd(args, ref_abs, db_abs, ref_base, dict_base, container_ref):
         return ([sing, "exec",
                  "-B", f"{ref_dir}:/ref:ro",
                  "-B", f"{db_abs}:/db",
-                 args.sif, "bash", "-lc", container_script])
+                 args.sif, "bash", "-c", container_script])
     if not which("docker"):
         die("未找到 docker。请先安装 docker，或用 --sif 走 singularity 后端。")
     return (["docker", "run", "--rm",
              "-v", f"{ref_dir}:/ref:ro",
              "-v", f"{db_abs}:/db",
-             args.image, "bash", "-lc", container_script])
+             args.image, "bash", "-c", container_script])
 
 
 def write_parameter_json(db_abs, ref_base, dict_base, out_path):
@@ -143,7 +147,8 @@ def main():
             container_ref = f"/ref/{ref_base}"
 
     cmd = build_cmd(args, ref_abs, db_abs, ref_base, dict_base, container_ref)
-    print("[prepare_reference] 执行命令: " + " ".join(cmd))
+    print("[prepare_reference] 执行命令: " + " ".join(
+        shlex.quote(c) if (" " in c or ";" in c) else c for c in cmd))
     if args.dry_run:
         print("[prepare_reference] dry-run，未执行")
         return
