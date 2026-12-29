@@ -124,19 +124,19 @@ gzip -d GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 mv GCA_000001405.15_GRCh38_no_alt_analysis_set.fna GRCh38_no_alt.fa
 ```
 
-Then generate the database files and the `parameter.tmp.json` skeleton in one step:
+Then generate the database files and the `parameter.json` skeleton in one step:
 
 ```bash
 # with docker
-python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --threads 4 --out-json parameter.tmp.json
+python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --threads 4 --out-json parameter.json
 
 # without docker (singularity)
-python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif wesail_1.0.sif --threads 4 --out-json parameter.tmp.json
+python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif wesail_1.0.sif --threads 4 --out-json parameter.json
 ```
 
-The script copies the reference genome as a real file into `/path/to/database` and writes `.fai`, `.dict`, the bwa-mem2 index and the `<reference>.sdf` directory there, along with `parameter.tmp.json` in the current directory (fill it in and rename to `parameter.json` when running the workflow).
+The script copies the reference genome as a real file into `/path/to/database` and writes `.fai`, `.dict`, the bwa-mem2 index and the `<reference>.sdf` directory there, along with `parameter.json` in the current directory.
 
-> This `parameter.tmp.json` is a **skeleton**: the reference-related fields are already filled in, while `wesail.proCov_bed` / `wesail.tarCov_bed` are placeholders for you to fill in, together with optional dbSNP / known indels / truth set. Once filled, **as long as you keep the same reference genome, this parameter file needs no further changes** — for every later run you only update `sample.list`.
+> This `parameter.json` is a **skeleton**: the reference-related fields are already filled in, while `wesail.proCov_bed` / `wesail.tarCov_bed` are placeholders for you to fill in, together with optional dbSNP / known indels / truth set. Once filled, **as long as you keep the same reference genome, this parameter file needs no further changes** — for every later run you only update `sample.list`.
 
 > If you use dbSNP / known indels (`.vcf.gz`), index them first: `tabix -p vcf xxx.vcf.gz`.
 
