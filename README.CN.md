@@ -158,7 +158,7 @@ python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif we
 | `wesail.gene_gtf` | 基因结构注释 GTF（重点基因覆盖度，模块 6，可选，需与 `wesail.gene_list` 同时提供）。以 hg38 为例：[hg38.refGene.gtf.gz](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/genes/hg38.refGene.gtf.gz) |
 | `wesail.gene_list` | 重点基因清单（每行一个基因名，模块 6，可选，需与 `wesail.gene_gtf` 同时提供；无通用下载地址，按试剂盒/项目需求自行整理） |
 | `wesail.somatic_mutation` | 体细胞突变检测总开关（true/false，默认 false；`"true"` 开启模块 7） |
-| `wesail.bwa_mem2_extra_params` | 比对额外参数（留空 = bwa-mem2 默认） |
+| `wesail.bwa_mem2_params` | bwa-mem2 mem 自定义参数串（留空 = 使用 bwa-mem2 默认参数；填写后以所填参数为准，替代默认参数，例如 `"-k 31 -B 15 -K 100000000 -Y"`） |
 | `wesail.threads` | 每样本比对线程数（默认 16） |
 | `wesail.hc_threads` | HaplotypeCaller 每样本线程数（默认 16） |
 | `wesail.downsample_depth` | 目标下采样深度（默认 230；0 = 关闭） |
