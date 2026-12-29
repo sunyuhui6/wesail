@@ -113,7 +113,7 @@ def write_parameter_json(db_abs, ref_base, dict_base, out_path, sdf_files):
 
         "wesail.somatic_mutation": "false",
 
-        "wesail.bwa_mem2_extra_params": "",
+        "wesail.bwa_mem2_params": "",
 
         "wesail.threads": 16,
         "wesail.hc_threads": 16,
