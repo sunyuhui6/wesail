@@ -127,7 +127,7 @@ Four tab-separated columns:
 
 ### 2. Prepare the reference database (first-time, run once)
 
-**On first use of WeSail, run `prepare_reference.py` once** — it generates all the database files needed (`.fai` / `.dict` / bwa-mem2 index) and a `parameter.json` skeleton in a single step.
+**On first use of WeSail, run `prepare_reference.py` once** — it generates all the database files needed (`.fai` / `.dict` / bwa-mem2 index / rtg SDF) and a `parameter.json` skeleton with all fields in a single step.
 
 First download the reference genome (**`GRCh38_no_alt.fa`** is recommended; you may also skip the download and use a local reference genome you already have):
 
@@ -148,7 +148,7 @@ python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database
 python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif wesail_1.0.sif
 ```
 
-The script writes `.fai`, `.dict` and the bwa-mem2 index under `/path/to/database`, and generates `parameter.json`.
+The script copies the reference genome as a real file into `/path/to/database` and writes `.fai`, `.dict`, the bwa-mem2 index and the `<reference>.sdf` directory there, along with `parameter.json`.
 
 > This `parameter.json` is a **skeleton**: the reference-related fields are already filled in, while `wesail.proCov_bed` / `wesail.tarCov_bed` are placeholders for you to fill in, together with optional dbSNP / known indels / truth set. Once filled, **as long as you keep the same reference genome, this `parameter.json` needs no further changes** — for every later run you only update `sample.list`.
 
@@ -167,7 +167,9 @@ The script writes `.fai`, `.dict` and the bwa-mem2 index under `/path/to/databas
 | `wesail.known_indels_vcf`                   | known-indel VCF for BQSR (optional; requires `.tbi`). For hg38: [Mills_and_1000G_gold_standard.indels.hg38.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz) (Mills & 1000G gold standard) |
 | `wesail.truth_vcf`                          | truth-set VCF for hap.py evaluation (optional; requires `.tbi`). For hg38: [HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz) — GIAB **NIST v4.2.1** small-variant truth set for **HG001 (NA12878)**, generated on the `GRCh38_no_alt_analysis_set` coordinate system |
 | `wesail.truth_bed`                          | high-confidence benchmark BED for hap.py evaluation (optional). For hg38: [HG001_GRCh38_1_22_v4.2.1_benchmark.bed](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.bed) — from the same GIAB NIST v4.2.1 HG001 (NA12878) truth set, `GRCh38_no_alt_analysis_set` coordinates |
-| `wesail.gene_gtf` / `gene_list`             | key-gene coverage (module 6, optional)                       |
+| `wesail.ref_sdf_files`                      | all files inside the reference SDF directory for hap.py (rtg vcfeval); generated and filled automatically by `prepare_reference.py`, only used when truth-set evaluation is enabled |
+| `wesail.gene_gtf`                           | gene annotation GTF for key-gene coverage (module 6, optional; requires `wesail.gene_list`). For hg38: [hg38.refGene.gtf.gz](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/genes/hg38.refGene.gtf.gz) |
+| `wesail.gene_list`                          | list of key genes, one gene per line (module 6, optional; requires `wesail.gene_gtf`; no standard download — prepare according to your kit/project) |
 | `wesail.somatic_mutation`                   | `"yes"` enables somatic mutation (module 7, optional)        |
 | `wesail.bwa_mem2_extra_params`              | extra alignment args (empty = bwa-mem2 defaults)             |
 | `wesail.threads` / `hc_threads`             | threads per sample                                           |
