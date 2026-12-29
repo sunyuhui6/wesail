@@ -165,16 +165,19 @@ The script copies the reference genome as a real file into `/path/to/database` a
 | `wesail.wes_call_var`                       | variant-calling master switch (true/false)                   |
 | `wesail.dbsnp_vcf`                          | dbSNP variant-annotation VCF (optional; requires `.tbi`). For hg38: [Homo_sapiens_assembly38.dbsnp138.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.dbsnp138.vcf.gz) (dbSNP b138) |
 | `wesail.known_indels_vcf`                   | known-indel VCF for BQSR (optional; requires `.tbi`). For hg38: [Mills_and_1000G_gold_standard.indels.hg38.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz) (Mills & 1000G gold standard) |
-| `wesail.truth_vcf`                          | truth-set VCF for hap.py evaluation (optional; requires `.tbi`). For hg38: [HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz) — GIAB **NIST v4.2.1** small-variant truth set for **HG001 (NA12878)**, generated on the `GRCh38_no_alt_analysis_set` coordinate system |
+| `wesail.truth_vcf`                          | truth-set VCF for hap.py evaluation (optional; requires `.tbi`). Setting this enables variant truth-set evaluation (together with `wesail.truth_vcf_idx` and `wesail.truth_bed`). For hg38: [HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz) — GIAB **NIST v4.2.1** small-variant truth set for **HG001 (NA12878)**, generated on the `GRCh38_no_alt_analysis_set` coordinate system |
+| `wesail.truth_vcf_idx`                      | tabix index (`.tbi`) of `wesail.truth_vcf`. For hg38: [HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi) |
 | `wesail.truth_bed`                          | high-confidence benchmark BED for hap.py evaluation (optional). For hg38: [HG001_GRCh38_1_22_v4.2.1_benchmark.bed](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.bed) — from the same GIAB NIST v4.2.1 HG001 (NA12878) truth set, `GRCh38_no_alt_analysis_set` coordinates |
 | `wesail.ref_sdf_files`                      | all files inside the reference SDF directory for hap.py (rtg vcfeval); generated and filled automatically by `prepare_reference.py`, only used when truth-set evaluation is enabled |
 | `wesail.gene_gtf`                           | gene annotation GTF for key-gene coverage (module 6, optional; requires `wesail.gene_list`). For hg38: [hg38.refGene.gtf.gz](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/genes/hg38.refGene.gtf.gz) |
 | `wesail.gene_list`                          | list of key genes, one gene per line (module 6, optional; requires `wesail.gene_gtf`; no standard download — prepare according to your kit/project) |
-| `wesail.somatic_mutation`                   | `"yes"` enables somatic mutation (module 7, optional)        |
+| `wesail.somatic_mutation`                   | somatic mutation master switch (true/false; default false, `"true"` enables module 7) |
 | `wesail.bwa_mem2_extra_params`              | extra alignment args (empty = bwa-mem2 defaults)             |
-| `wesail.threads` / `hc_threads`             | threads per sample                                           |
-| `wesail.downsample_depth`                   | target downsampling depth (0 = off)                          |
-| `wesail.max_concurrent_samples`             | concurrent-sample limit                                      |
+| `wesail.threads`                            | alignment threads per sample (default 16)                    |
+| `wesail.hc_threads`                         | HaplotypeCaller threads per sample (default 16)              |
+| `wesail.downsample_depth`                   | target downsampling depth (default 230; 0 = off)             |
+| `wesail.downsample_cpu`                     | CPU reservation / I/O throttle for DownsampleFq (default 8)  |
+| `wesail.max_concurrent_tasks`               | concurrent task limit (default 48; miniwdl `task_concurrency`, counted by task rather than sample) |
 
 > Each `.vcf.gz` above also needs its tabix index (`.tbi`, available in the same directory, or generate with `tabix -p vcf xxx.vcf.gz`).
 
