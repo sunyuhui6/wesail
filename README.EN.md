@@ -158,7 +158,7 @@ The script copies the reference genome as a real file into `/path/to/database` a
 | `wesail.gene_gtf`                           | gene annotation GTF for key-gene coverage (module 6, optional; requires `wesail.gene_list`). For hg38: [hg38.refGene.gtf.gz](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/genes/hg38.refGene.gtf.gz) |
 | `wesail.gene_list`                          | list of key genes, one gene per line (module 6, optional; requires `wesail.gene_gtf`; no standard download — prepare according to your kit/project) |
 | `wesail.somatic_mutation`                   | somatic mutation master switch (true/false; default false, `"true"` enables module 7) |
-| `wesail.bwa_mem2_extra_params`              | extra alignment args (empty = bwa-mem2 defaults)             |
+| `wesail.bwa_mem2_params`                    | custom `bwa-mem2 mem` parameter string (empty = bwa-mem2 defaults; when set, the provided string replaces the defaults, e.g. `"-k 31 -B 15 -K 100000000 -Y"`) |
 | `wesail.threads`                            | alignment threads per sample (default 16)                    |
 | `wesail.hc_threads`                         | HaplotypeCaller threads per sample (default 16)              |
 | `wesail.downsample_depth`                   | target downsampling depth (default 230; 0 = off)             |
