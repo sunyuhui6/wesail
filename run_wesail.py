@@ -9,9 +9,9 @@
 # 作用：
 #   1) 将 sample.list 与 output_dir 注入引擎 inputs（wesail.sample_list /
 #      wesail.output_dir），parameter.json 本身不含这两项；
-#   2) 消费 parameter.json 中的 wesail.max_concurrent_samples（v8.6 起默认 16，
-#      旧版为 4），生成 miniwdl 的并发上限配置（WDL 1.0 语义无法限制 scatter 并发，
-#      须引擎层实现）：
+#   2) 消费 parameter.json 中的 wesail.max_concurrent_tasks（默认 48；旧名
+#      wesail.max_concurrent_samples 仍兼容），生成 miniwdl 的并发上限配置
+#      （WDL 1.0 语义无法限制 scatter 并发，须引擎层实现）：
 #        - miniwdl : [scheduler] task_concurrency = N
 #      该值**只由 parameter.json 提供**（无命令行覆盖，保证配置单一来源、可复现）。
 #      注意: 对 miniwdl 而言这是"并发 task 上限"，不是"并发样本上限"。BamQC 之后
@@ -40,14 +40,14 @@ import shutil
 import subprocess
 import sys
 
-CONCURRENCY_KEY = "wesail.max_concurrent_samples"
+CONCURRENCY_KEY = "wesail.max_concurrent_tasks"
+LEGACY_CONCURRENCY_KEY = "wesail.max_concurrent_samples"
 SAMPLE_LIST_KEY = "wesail.sample_list"
 OUTPUT_DIR_KEY = "wesail.output_dir"
-# v8.6: 4 -> 16（仅当 parameter.json 未写 wesail.max_concurrent_samples 时的兜底值）。
 # miniwdl 的 task_concurrency 限制的是"并发 task 数"：BamQC 之后每个样本有多条分支
-# 可并行，4 会让大部分任务排队（实测 VariantCall 平均排队 42 min）。
+# 可并行，4 会让大部分任务排队（实测 VariantCall 平均排队 42 min）；默认 48。
 # 正式配置请写在 parameter.json 里，本常量只是兜底。
-DEFAULT_CONCURRENCY = 16
+DEFAULT_CONCURRENCY = 48
 # WDL 里 memory_gb 的默认值（parameter.json 通常不写这一项）
 DEFAULT_MEMORY_GB = 32
 # WDL 里 docker 的默认值（仅当 --sif 且 WDL 解析失败时兜底；正常会从 WDL 实时读取）
@@ -216,6 +216,19 @@ def main():
                 _is_empty(v) or str(v).strip().lower() in
                 ("false", "0", "no", "off", "disable", "disabled"))
 
+    # somatic_mutation 归一化为 "true" / "false" 字符串（WDL 侧据此控制模块 7）:
+    # 兼容旧版 "yes"/"no" 写法，以及 JSON 布尔 true/false。
+    SOMATIC_KEY = "wesail.somatic_mutation"
+    if SOMATIC_KEY in params:
+        v = params[SOMATIC_KEY]
+        if isinstance(v, bool):
+            on = v
+        elif isinstance(v, (int, float)):
+            on = bool(v)
+        else:
+            on = str(v).strip().lower() in ("true", "yes", "y", "1", "on", "enable", "enabled")
+        params[SOMATIC_KEY] = "true" if on else "false"
+
     for key, val in ((SAMPLE_LIST_KEY, args.sample_list), (OUTPUT_DIR_KEY, args.output_dir)):
         if key in params:
             print(f"[run_wesail] 警告: parameter.json 中的 {key} 已废弃，"
@@ -223,6 +236,16 @@ def main():
             params.pop(key)
 
     # 并发上限只认 parameter.json（无命令行覆盖，保证单一配置来源）
+    # 兼容旧键名 wesail.max_concurrent_samples：新键优先，旧键仍生效并提示改名。
+    if LEGACY_CONCURRENCY_KEY in params:
+        legacy_val = params.pop(LEGACY_CONCURRENCY_KEY)
+        if CONCURRENCY_KEY not in params:
+            params[CONCURRENCY_KEY] = legacy_val
+            print(f"[run_wesail] 提示: {LEGACY_CONCURRENCY_KEY} 已改名为 "
+                  f"{CONCURRENCY_KEY}（实际含义为并发任务数上限），本次仍按旧键取值")
+        else:
+            print(f"[run_wesail] 警告: 同时存在 {LEGACY_CONCURRENCY_KEY} 与 "
+                  f"{CONCURRENCY_KEY}，以 {CONCURRENCY_KEY} 为准")
     if CONCURRENCY_KEY in params:
         max_conc = int(params.pop(CONCURRENCY_KEY))
         src = "parameter.json"
@@ -255,7 +278,7 @@ def main():
 
     threads = int(params.get("wesail.threads", 16))
     mem_gb = int(params.get("wesail.memory_gb", DEFAULT_MEMORY_GB))
-    ds_cpu = int(params.get("wesail.downsample_cpu", 1))
+    ds_cpu = int(params.get("wesail.downsample_cpu", 8))
     ncpu, host_mem = host_resources()
 
     print(f"[run_wesail] sample.list = {os.path.abspath(args.sample_list)}")
@@ -265,7 +288,7 @@ def main():
           f"{CONCURRENCY_KEY}）")
     print(f"[run_wesail] 每样本 threads = {threads}，单 task memory_gb = {mem_gb}")
     print(f"[run_wesail] DownsampleFq 限流核数 downsample_cpu = {ds_cpu}"
-          f"（默认 1 = 不限流；机械盘 I/O 打满时可设 总核数÷目标并发，如 384÷4=96）")
+          f"（默认 8；机械盘 I/O 打满时可设 总核数÷目标并发，如 384÷4=96）")
     if ncpu:
         print(f"[run_wesail] 宿主机资源: {ncpu} 核 / {host_mem:.0f} GiB 内存")
         print(f"[run_wesail] 理论峰值占用: CPU ≤ {max_conc * threads} 核，"
