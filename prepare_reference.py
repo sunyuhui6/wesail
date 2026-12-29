@@ -140,11 +140,12 @@ def main():
         if args.copy:
             print(f"[prepare_reference] 复制参考基因组: {ref_abs} -> {dst_ref}")
             shutil.copy2(ref_abs, dst_ref)
-            container_ref = f"/db/{ref_base}"
         else:
             print(f"[prepare_reference] 软链接参考基因组: {ref_abs} -> {dst_ref}")
             os.symlink(ref_abs, dst_ref)
-            container_ref = f"/ref/{ref_base}"
+    # 容器内统一从 /ref 读取参考：宿主机绝对软链在容器挂载命名空间里无法解析，
+    # 且重复运行时也需保证 container_ref 已赋值（避免 UnboundLocalError）。
+    container_ref = f"/db/{ref_base}" if args.copy else f"/ref/{ref_base}"
 
     cmd = build_cmd(args, ref_abs, db_abs, ref_base, dict_base, container_ref)
     print("[prepare_reference] 执行命令: " + " ".join(
