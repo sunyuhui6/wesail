@@ -124,19 +124,19 @@ gzip -d GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 mv GCA_000001405.15_GRCh38_no_alt_analysis_set.fna GRCh38_no_alt.fa
 ```
 
-然后一步生成数据库文件与 `parameter.json` 半成品：
+然后一步生成数据库文件与 `parameter.tmp.json` 半成品：
 
 ```bash
 # 有 docker
-python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database
+python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --threads 4 --out-json parameter.tmp.json
 
 # 无 docker（singularity）
-python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif wesail_1.0.sif
+python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif wesail_1.0.sif --threads 4 --out-json parameter.tmp.json
 ```
 
-脚本会把参考基因组复制为 `/path/to/database` 下的真实文件，并在该目录产出 `.fai`、`.dict`、bwa-mem2 index、`<参考名>.sdf` 目录，以及 `parameter.json`。
+脚本会把参考基因组复制为 `/path/to/database` 下的真实文件，并在该目录产出 `.fai`、`.dict`、bwa-mem2 index、`<参考名>.sdf` 目录，以及当前目录下的 `parameter.tmp.json`（补全后可改名为 `parameter.json` 供流程使用）。
 
-> 该 `parameter.json` 是**半成品**：参考相关字段已自动填好，`wesail.proCov_bed` / `wesail.tarCov_bed` 为占位符，需你补充填写探针/靶区 bed，以及可选的 dbSNP / known indels / 真值集等。填完整后，**只要不更换参考基因组，这个 `parameter.json` 就无需再改**，后续每次运行只需更新 `sample.list` 即可。
+> 该 `parameter.tmp.json` 是**半成品**：参考相关字段已自动填好，`wesail.proCov_bed` / `wesail.tarCov_bed` 为占位符，需你补充填写探针/靶区 bed，以及可选的 dbSNP / known indels / 真值集等。填完整后，**只要不更换参考基因组，这个参数文件就无需再改**，后续每次运行只需更新 `sample.list` 即可。
 
 > 若使用 dbSNP / known indels（`.vcf.gz`），需先建立 tabix 索引：`tabix -p vcf xxx.vcf.gz`。
 
