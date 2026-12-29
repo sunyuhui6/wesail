@@ -185,10 +185,22 @@ def main():
         if _is_empty(rf) or (isinstance(rf, list) and (not rf or all(_is_empty(x) for x in rf))):
             params.pop("wesail.ref_sdf_files")
 
-    # bwa-mem2 个性化参数（String, 非文件）——空值归一化: 留空 / "none" / null 时移除,
-    # 让 WDL 侧落到默认 ""（= bwa-mem2 默认参数）。非空则原样透传给 bwa-mem2。
-    if "wesail.bwa_mem2_extra_params" in params and _is_empty(params["wesail.bwa_mem2_extra_params"]):
-        params.pop("wesail.bwa_mem2_extra_params")
+    # bwa-mem2 自定义参数串（String, 非文件）——兼容旧键 bwa_mem2_extra_params:
+    # 空值归一化（留空 / "none" / "false" / null）时移除，让 WDL 落到默认 ""
+    # （= bwa-mem2 默认参数）；非空则以所填完整参数串为准透传给 bwa-mem2 mem。
+    LEGACY_BWA_KEY = "wesail.bwa_mem2_extra_params"
+    BWA_PARAMS_KEY = "wesail.bwa_mem2_params"
+    if LEGACY_BWA_KEY in params:
+        legacy_val = params.pop(LEGACY_BWA_KEY)
+        if BWA_PARAMS_KEY not in params:
+            params[BWA_PARAMS_KEY] = legacy_val
+            print(f"[run_wesail] 提示: {LEGACY_BWA_KEY} 已改名为 {BWA_PARAMS_KEY}"
+                  f"（填写后以所填参数为准，替代 bwa-mem2 默认参数），本次仍按旧键取值")
+        else:
+            print(f"[run_wesail] 警告: 同时存在 {LEGACY_BWA_KEY} 与 {BWA_PARAMS_KEY}，"
+                  f"以 {BWA_PARAMS_KEY} 为准")
+    if BWA_PARAMS_KEY in params and _is_empty(params[BWA_PARAMS_KEY]):
+        params.pop(BWA_PARAMS_KEY)
 
     # wes_call_var 归一化为布尔: false / "false" / "0" / "" / null 等 -> False, 其余 -> True
     CALL_VAR_KEY = "wesail.wes_call_var"
