@@ -188,8 +188,9 @@ workflow wesail {
         # ---- somatic mutation 检测（模块 7，v8.10 新增，可选）----
         # 与 germline 变异检测（wes_call_var）完全解耦：值为 "true"/"TRUE"/"True" 时，
         # 额外用 bwa-mem2「默认参数」单独比对（绝不与 germline BAM 混用）+ varscan 做
-        # somatic mutation 检测；默认 "false"（关闭）。run_wesail.py 会把旧版
-        # "yes"/"no" 归一化为 "true"/"false"；germline 是否做仍只看 wes_call_var。
+        # somatic mutation 检测；默认 "false"（关闭）。run_wesail.py 会把 JSON
+        # 布尔或 "true" 的大小写写法归一化为 "true"/"false"；
+        # germline 是否做仍只看 wes_call_var。
         String somatic_mutation = "false"
 
         # ---- bwa-mem2 比对参数（可选调优, 默认走 bwa-mem2 自身默认参数）----
