@@ -84,8 +84,8 @@ version 1.0
 #   2. 脱靶分析模块（OffTarget + BuildProbeRef）整体删除:
 #      原 autoeval Tm>=70 探针归属口径依赖 BGI 内部探针热力学参数表, 无法获取,
 #      而 v2 的重构口径（proCov±500bp）缺乏官方依据, 经评估决定移除该模块;
-#   3. 并行上限: 由 parameter.json 的 max_concurrent_samples 控制（初版默认 4,
-#      v8.6 起改为 16; 该值只从 parameter.json 读取, 无命令行覆盖）,
+#   3. 并行上限: 由 parameter.json 的 max_concurrent_tasks 控制（初版默认 4,
+#      v8.6 起 16, 现默认 48; 该值只从 parameter.json 读取, 无命令行覆盖）,
 #      经 run_wesail.py 启动器转化为引擎并发配置（WDL 语义本身不限流）。
 #      注意 miniwdl 的 task_concurrency 按 task 计数, 应按 "样本数 × 3~4" 设置,
 #      否则 BamQC 之后的分支任务会大量排队。
@@ -114,8 +114,8 @@ version 1.0
 #   本地运行: 无 qsub/SGE; Docker 封装;
 #   输入为三个平级参数（按变化频率排序）:
 #     1. sample.list (纯数据行 4 列 TSV, 无表头) —— 几乎每次都换;
-#     2. parameter.json (本 WDL inputs + max_concurrent_samples) —— 基本不动,
-#        其中 max_concurrent_samples 由 run_wesail.py 启动器消费, 不传入引擎;
+#     2. parameter.json (本 WDL inputs + max_concurrent_tasks) —— 基本不动,
+#        其中 max_concurrent_tasks 由 run_wesail.py 启动器消费, 不传入引擎;
 #     3. output_dir —— 本次运行交付目录, 命令行传入。
 #
 # 指标 -> 工具 映射:
@@ -186,10 +186,11 @@ workflow wesail {
         File? gene_list
 
         # ---- somatic mutation 检测（模块 7，v8.10 新增，可选）----
-        # 与 germline 变异检测（wes_call_var）完全解耦：值仅为 "yes"/"YES"/"Yes" 时，
+        # 与 germline 变异检测（wes_call_var）完全解耦：值为 "true"/"TRUE"/"True" 时，
         # 额外用 bwa-mem2「默认参数」单独比对（绝不与 germline BAM 混用）+ varscan 做
-        # somatic mutation 检测；默认 "no"（关闭）。germline 是否做仍只看 wes_call_var。
-        String somatic_mutation = "no"
+        # somatic mutation 检测；默认 "false"（关闭）。run_wesail.py 会把旧版
+        # "yes"/"no" 归一化为 "true"/"false"；germline 是否做仍只看 wes_call_var。
+        String somatic_mutation = "false"
 
         # ---- bwa-mem2 比对参数（可选调优, 默认走 bwa-mem2 自身默认参数）----
         # 默认空字符串 = 完全用 bwa-mem2 默认参数（-k19/-B4/-O6/-E4 等, 自适应读长）。
@@ -201,10 +202,10 @@ workflow wesail {
         String bwa_mem2_extra_params = ""
 
         Int threads = 16
-        Int hc_threads = 8
+        Int hc_threads = 16
 
         # ---- 下采样（v8.1, fastp 之前, 统一碱基量口径）----
-        Float downsample_depth = 100.0   # 目标碱基深度: 目标碱基数 = proCov 合并区间
+        Float downsample_depth = 230.0   # 目标碱基深度: 目标碱基数 = proCov 合并区间
                                          # 总大小 × 该值; 0 = 关闭下采样
         Int ds_seed = 42                 # seqtk 随机种子（双端相同保配对, 全流程可复现）
         Boolean random_downsample = true # 随机下采样开关（v8.12, 默认 true）: true=seqtk
@@ -212,10 +213,10 @@ workflow wesail {
                                          # 深度+读长算出条数后 head 取前 N 对（大幅提速,
                                          # 但受测序排序影响、有系统性偏差, 仅建议快速预览/
                                          # 调试; 报告 Read_raw/Base_raw 两列为空）
-        Int downsample_cpu = 1           # DownsampleFq 的 CPU 预留值（I/O 限流旋钮）:
+        Int downsample_cpu = 8           # DownsampleFq 的 CPU 预留值（I/O 限流旋钮）:
                                          # 调度器按每个 task 的 cpu 预留计算并行数, 报高
-                                         # 即可硬限 downsample 并发。默认 1 = 不限流
-                                         # （并发由 max_concurrent_samples 控制）。机械盘
+                                         # 即可硬限 downsample 并发。默认 8
+                                         # （并发由 max_concurrent_tasks 控制）。机械盘
                                          # I/O 打满时可设 cpu = 总核数 ÷ 目标并发。
 
         # ---- 非 parameter.json 字段（有默认值，一般无需填写）----
@@ -241,8 +242,8 @@ workflow wesail {
     Boolean have_truth = defined(truth_vcf) && defined(truth_vcf_idx) && defined(truth_bed)
     # 重点基因覆盖度需要 gene_gtf + gene_list 两者齐备
     Boolean have_gene_cov = defined(gene_gtf) && defined(gene_list)
-    # somatic mutation 检测（v8.10）：参数值为 yes/YES/Yes 时启用（与 wes_call_var 无关）
-    Boolean do_somatic = somatic_mutation == "yes" || somatic_mutation == "YES" || somatic_mutation == "Yes"
+    # somatic mutation 检测（v8.10）：参数值为 true/TRUE/True 时启用（与 wes_call_var 无关）
+    Boolean do_somatic = somatic_mutation == "true" || somatic_mutation == "TRUE" || somatic_mutation == "True"
 
     # ---- 解析 sample.list ----
     call ParseSampleList {
@@ -758,11 +759,11 @@ task DownsampleFq {
     }
     runtime {
         docker: docker
-        # I/O 限流旋钮（downsample_cpu，默认 1，来自 parameter.json 的
+        # I/O 限流旋钮（downsample_cpu，默认 8，来自 parameter.json 的
         #   wesail.downsample_cpu）：downsample 是单线程 gzip、I/O 密集，实际几乎不吃 CPU；
         #   这里把它当「限流阀」用——调度器按每个 task 的 cpu 预留值算并行数，cpu 报高即可
         #   硬限 downsample 并发（如 384 核机器设 96 → 最多 4 个同时跑），避免 24 路并发
-        #   解压把机械盘 I/O 打满。默认 1 = 不限流（并发交给 max_concurrent_samples）。
+        #   解压把机械盘 I/O 打满。默认 8（整体并发交给 max_concurrent_tasks）。
         #   换机器/想改并发：cpu = 总核数 ÷ 目标并发（如 384÷4=96）。
         cpu: downsample_cpu
         memory: "8 GB"
@@ -1294,7 +1295,7 @@ task GeneCoverage {
 #   与 germline（VariantCall/HaplotypeCaller）完全解耦：用 bwa-mem2「默认参数」
 #   独立比对（germline 用的是 -k31 -B15 -K100000000 -Y，二者绝不混用），再用
 #   samtools mpileup + varscan mpileup2cns 检测 somatic 变异。是否执行由参数
-#   somatic_mutation（yes/YES/Yes）控制，与 wes_call_var 无关。
+#   somatic_mutation（true/TRUE/True）控制，与 wes_call_var 无关。
 #===============================================================================
 task SomaticVarscan {
     input {
