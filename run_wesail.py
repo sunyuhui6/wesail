@@ -9,9 +9,8 @@
 # 作用：
 #   1) 将 sample.list 与 output_dir 注入引擎 inputs（wesail.sample_list /
 #      wesail.output_dir），parameter.json 本身不含这两项；
-#   2) 消费 parameter.json 中的 wesail.max_concurrent_tasks（默认 48；旧名
-#      wesail.max_concurrent_samples 仍兼容），生成 miniwdl 的并发上限配置
-#      （WDL 1.0 语义无法限制 scatter 并发，须引擎层实现）：
+#   2) 消费 parameter.json 中的 wesail.max_concurrent_tasks（默认 48），生成
+#      miniwdl 的并发上限配置（WDL 1.0 语义无法限制 scatter 并发，须引擎层实现）：
 #        - miniwdl : [scheduler] task_concurrency = N
 #      该值**只由 parameter.json 提供**（无命令行覆盖，保证配置单一来源、可复现）。
 #      注意: 对 miniwdl 而言这是"并发 task 上限"，不是"并发样本上限"。BamQC 之后
@@ -41,7 +40,6 @@ import subprocess
 import sys
 
 CONCURRENCY_KEY = "wesail.max_concurrent_tasks"
-LEGACY_CONCURRENCY_KEY = "wesail.max_concurrent_samples"
 SAMPLE_LIST_KEY = "wesail.sample_list"
 OUTPUT_DIR_KEY = "wesail.output_dir"
 # miniwdl 的 task_concurrency 限制的是"并发 task 数"：BamQC 之后每个样本有多条分支
@@ -185,22 +183,11 @@ def main():
         if _is_empty(rf) or (isinstance(rf, list) and (not rf or all(_is_empty(x) for x in rf))):
             params.pop("wesail.ref_sdf_files")
 
-    # bwa-mem2 自定义参数串（String, 非文件）——兼容旧键 bwa_mem2_extra_params:
-    # 空值归一化（留空 / "none" / "false" / null）时移除，让 WDL 落到默认 ""
-    # （= bwa-mem2 默认参数）；非空则以所填完整参数串为准透传给 bwa-mem2 mem。
-    LEGACY_BWA_KEY = "wesail.bwa_mem2_extra_params"
-    BWA_PARAMS_KEY = "wesail.bwa_mem2_params"
-    if LEGACY_BWA_KEY in params:
-        legacy_val = params.pop(LEGACY_BWA_KEY)
-        if BWA_PARAMS_KEY not in params:
-            params[BWA_PARAMS_KEY] = legacy_val
-            print(f"[run_wesail] 提示: {LEGACY_BWA_KEY} 已改名为 {BWA_PARAMS_KEY}"
-                  f"（填写后以所填参数为准，替代 bwa-mem2 默认参数），本次仍按旧键取值")
-        else:
-            print(f"[run_wesail] 警告: 同时存在 {LEGACY_BWA_KEY} 与 {BWA_PARAMS_KEY}，"
-                  f"以 {BWA_PARAMS_KEY} 为准")
-    if BWA_PARAMS_KEY in params and _is_empty(params[BWA_PARAMS_KEY]):
-        params.pop(BWA_PARAMS_KEY)
+    # bwa-mem2 自定义参数串（String, 非文件）——空值归一化: 留空 / "none" /
+    # "false" / null 时移除，让 WDL 落到默认 ""（= bwa-mem2 默认参数）；
+    # 非空则以所填完整参数串为准透传给 bwa-mem2 mem。
+    if "wesail.bwa_mem2_params" in params and _is_empty(params["wesail.bwa_mem2_params"]):
+        params.pop("wesail.bwa_mem2_params")
 
     # wes_call_var 归一化为布尔: false / "false" / "0" / "" / null 等 -> False, 其余 -> True
     CALL_VAR_KEY = "wesail.wes_call_var"
@@ -229,16 +216,13 @@ def main():
                 ("false", "0", "no", "off", "disable", "disabled"))
 
     # somatic_mutation 归一化为 "true" / "false" 字符串（WDL 侧据此控制模块 7）:
-    # 兼容旧版 "yes"/"no" 写法，以及 JSON 布尔 true/false。
+    # 接受 JSON 布尔 true/false 或大小写变体 "true"/"TRUE"/"True"，其余视为 false。
     SOMATIC_KEY = "wesail.somatic_mutation"
     if SOMATIC_KEY in params:
         v = params[SOMATIC_KEY]
-        if isinstance(v, bool):
-            on = v
-        elif isinstance(v, (int, float)):
-            on = bool(v)
-        else:
-            on = str(v).strip().lower() in ("true", "yes", "y", "1", "on", "enable", "enabled")
+        on = v if isinstance(v, bool) else (
+            bool(v) if isinstance(v, (int, float))
+            else str(v).strip().lower() == "true")
         params[SOMATIC_KEY] = "true" if on else "false"
 
     for key, val in ((SAMPLE_LIST_KEY, args.sample_list), (OUTPUT_DIR_KEY, args.output_dir)):
@@ -248,16 +232,6 @@ def main():
             params.pop(key)
 
     # 并发上限只认 parameter.json（无命令行覆盖，保证单一配置来源）
-    # 兼容旧键名 wesail.max_concurrent_samples：新键优先，旧键仍生效并提示改名。
-    if LEGACY_CONCURRENCY_KEY in params:
-        legacy_val = params.pop(LEGACY_CONCURRENCY_KEY)
-        if CONCURRENCY_KEY not in params:
-            params[CONCURRENCY_KEY] = legacy_val
-            print(f"[run_wesail] 提示: {LEGACY_CONCURRENCY_KEY} 已改名为 "
-                  f"{CONCURRENCY_KEY}（实际含义为并发任务数上限），本次仍按旧键取值")
-        else:
-            print(f"[run_wesail] 警告: 同时存在 {LEGACY_CONCURRENCY_KEY} 与 "
-                  f"{CONCURRENCY_KEY}，以 {CONCURRENCY_KEY} 为准")
     if CONCURRENCY_KEY in params:
         max_conc = int(params.pop(CONCURRENCY_KEY))
         src = "parameter.json"
