@@ -115,22 +115,23 @@ setsid nohup python run_wesail.py sample.list parameter.json /path/to/output_dir
 
 **首次使用 WeSail 时，建议先运行一次 `prepare_reference.py`**——它会一步生成运行所需的全部数据库文件（`.fai` / `.dict` / bwa-mem2 index），并生成一个 `parameter.json` 半成品。
 
-先下载参考基因组（以 GRCh38 为例，也可跳过下载步骤，直接用本地已有的参考基因组）：
+先下载参考基因组（**推荐 `GRCh38_no_alt.fa`**，也可跳过下载步骤，直接用本地已有的参考基因组）：
 
 ```bash
-# 下载并解压参考基因组（得到 hg38.fa）
-wget https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz
-gzip -d hg38.fa.gz
+# GRCh38_no_alt_analysis_set（GCA_000001405.15，不含 ALT contigs / decoys）-> GRCh38_no_alt.fa
+wget https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
+gzip -d GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
+mv GCA_000001405.15_GRCh38_no_alt_analysis_set.fna GRCh38_no_alt.fa
 ```
 
 然后一步生成数据库文件与 `parameter.json` 半成品：
 
 ```bash
 # 有 docker
-python prepare_reference.py /path/to/hg38.fa /path/to/database
+python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database
 
 # 无 docker（singularity）
-python prepare_reference.py /path/to/hg38.fa /path/to/database --sif wesail_1.0.sif
+python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif wesail_1.0.sif
 ```
 
 脚本会在 `/path/to/database` 下产出 `.fai`、`.dict`、bwa-mem2 index，并生成 `parameter.json`。
@@ -148,8 +149,12 @@ python prepare_reference.py /path/to/hg38.fa /path/to/database --sif wesail_1.0.
 | `wesail.reference_fasta` / `.fai` / `.dict` | 参考基因组及索引/字典（由 `prepare_reference.py` 自动生成） |
 | `wesail.bwa_mem2_index` | bwa-mem2 索引文件数组（由 `prepare_reference.py` 自动生成） |
 | `wesail.wes_call_var` | 变异检测总开关（true/false） |
-| `wesail.dbsnp_vcf` / `known_indels_vcf` | 变异注释 / BQSR 已知位点（可选） |
-| `wesail.truth_vcf` / `truth_bed` | 真值集（hap.py 评估用，可选） |
+| `wesail.dbsnp_vcf` / `known_indels_vcf` | 变异注释 / BQSR 已知位点（可选；GRCh38/hg38 坐标系） |
+| `wesail.dbsnp_vcf` | dbSNP b138：[Homo_sapiens_assembly38.dbsnp138.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.dbsnp138.vcf.gz) |
+| `known_indels_vcf` | Mills & 1000G 金标准 Indel：[Mills_and_1000G_gold_standard.indels.hg38.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz) |
+| `wesail.truth_vcf` / `truth_bed` | GIAB **NIST v4.2.1** 的 **HG001（NA12878）样本变异标准集**，在 GRCh38/hg38 参考坐标系下生成（可选；`truth_bed` 为高置信 benchmark BED，即 high-confidence bed） |
+| `wesail.truth_vcf` | [HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz) |
+| `truth_bed` | 高置信区间 BED：[HG001_GRCh38_1_22_v4.2.1_benchmark.bed](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.bed) |
 | `wesail.gene_gtf` / `gene_list` | 重点基因覆盖度（模块 6，可选） |
 | `wesail.somatic_mutation` | `"yes"` 开启 Somatic Mutation（模块 7，可选） |
 | `wesail.bwa_mem2_extra_params` | 比对额外参数（留空 = bwa-mem2 默认） |
@@ -157,7 +162,9 @@ python prepare_reference.py /path/to/hg38.fa /path/to/database --sif wesail_1.0.
 | `wesail.downsample_depth` | 目标下采样深度（0 = 关闭） |
 | `wesail.max_concurrent_samples` | 并发样本上限 |
 
-> 参考基因组、探针 BED、dbSNP 及真值集需使用同一基因组版本（如 GRCh38）。参考基因组由用户自行下载，索引与 `parameter.json` 由 `prepare_reference.py` 一次生成（见「准备参考数据库」）。
+> 上述每个 `.vcf.gz` 还需配套的 tabix 索引（`.tbi`，同目录下载，或用 `tabix -p vcf xxx.vcf.gz` 生成）。
+
+> **注意参考基因组子版本。** "hg38 / GRCh38" 包含多个子版本（如 `GRCh38.p13` / `GRCh38.p14`、UCSC `hg38`、`GRCh38_full_analysis_set`、`GRCh38_no_alt_analysis_set`）。上表 GIAB NIST v4.2.1 HG001 标准集是在 **`GRCh38_no_alt_analysis_set`**（`GCA_000001405.15`，不含 ALT contigs 与 decoys）坐标系下生成的，请使用 **`GRCh38_no_alt.fa`** 作为 `wesail.reference_fasta` 与这些资源配套；若混用其他 GRCh38 子版本（如含 ALT contigs 的 UCSC `hg38.fa`），会导致序列字典/坐标不一致，进而在 BQSR 与 hap.py 评估中产生严重错误。参考基因组、探针 BED、dbSNP、known indels 及真值集必须全部使用同一版本。参考基因组由用户自行下载，索引与 `parameter.json` 由 `prepare_reference.py` 一次生成（见「准备参考数据库」）。
 
 ---
 
