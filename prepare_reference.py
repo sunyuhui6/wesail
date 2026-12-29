@@ -55,7 +55,7 @@ def build_cmd(args, ref_abs, db_abs, ref_base, dict_base, container_ref):
         f"samtools faidx {container_ref} -o /db/{ref_base}.fai && "
         "gatk --java-options '-Xmx6g' CreateSequenceDictionary "
         f"-R {container_ref} -O /db/{dict_base}.dict && "
-        f"bwa-mem2 index -t {args.threads} -p {ref_base} {container_ref}"
+        f"bwa-mem2 index -p {ref_base} {container_ref}"
     )
     if args.sif:
         sing = which("singularity") or which("apptainer")
@@ -110,7 +110,8 @@ def main():
     ap.add_argument("--copy", action="store_true",
                     help="复制参考基因组到数据库目录（默认软链接，省磁盘）")
     ap.add_argument("--threads", type=int, default=8,
-                    help="bwa-mem2 index 线程数（默认 8）")
+                    help="保留参数（bwa-mem2 index 不支持 -t，建索引固定单线程；"
+                         "流程比对线程在 parameter.json 的 wesail.threads 中设置）")
     ap.add_argument("--out-json", default=None,
                     help="parameter.json 输出路径（默认 <db_dir>/parameter.json）")
     ap.add_argument("--dry-run", action="store_true", help="只打印命令，不执行")
