@@ -111,19 +111,19 @@ def write_parameter_json(db_abs, ref_base, dict_base, out_path, sdf_files):
         "wesail.gene_gtf": "",
         "wesail.gene_list": "",
 
-        "wesail.somatic_mutation": "no",
+        "wesail.somatic_mutation": "false",
 
         "wesail.bwa_mem2_extra_params": "",
 
         "wesail.threads": 16,
-        "wesail.hc_threads": 8,
+        "wesail.hc_threads": 16,
 
-        "wesail.downsample_depth": 100,
+        "wesail.downsample_depth": 230,
         "wesail.random_downsample": True,
         "wesail.ds_seed": 42,
-        "wesail.downsample_cpu": 1,
+        "wesail.downsample_cpu": 8,
 
-        "wesail.max_concurrent_samples": 16,
+        "wesail.max_concurrent_tasks": 48,
     }
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(params, f, indent=2, ensure_ascii=False)
