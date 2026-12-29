@@ -31,17 +31,17 @@
   "wesail.gene_gtf": "/path/to/database/GRCh38/hg38.refGene.gtf.gz",
   "wesail.gene_list": "/path/to/gene.list",
 
-  "wesail.somatic_mutation": "no",
+  "wesail.somatic_mutation": "false",
 
   "wesail.bwa_mem2_extra_params": "",
 
   "wesail.threads": 16,
-  "wesail.hc_threads": 8,
+  "wesail.hc_threads": 16,
 
-  "wesail.downsample_depth": 100,
+  "wesail.downsample_depth": 230,
   "wesail.random_downsample": true,
   "wesail.ds_seed": 42,
-  "wesail.downsample_cpu": 1,
+  "wesail.downsample_cpu": 8,
 
-  "wesail.max_concurrent_samples": 16
+  "wesail.max_concurrent_tasks": 48
 }
