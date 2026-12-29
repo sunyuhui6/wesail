@@ -5,10 +5,12 @@
 #       转成 .sif 文件并验证镜像结构。跑完后用 run_wesail.py 的 --sif 指定 sif 路径即可
 #       （会自动切到 singularity 后端并离线运行，无需改 parameter.json、无需 registry）。
 #
-# 用法（来源二选一，脚本自动判断）：
-#   bash prepare_singularity.sh /path/to/wesail-1.0.tar             # 从 docker save 归档转（推荐）
+# 用法（来源二选一，脚本自动判断；--sif-dir 可指定 sif 输出目录）：
+#   bash prepare_singularity.sh /path/to/wesail-1.0.tar
+#   bash prepare_singularity.sh /path/to/wesail-1.0.tar --sif-dir /data/wesail_images
 #   bash prepare_singularity.sh ghcr.io/sunyuhui6/wesail:1.0       # 从镜像仓库拉取转
-#   不带参数时默认尝试拉取 ghcr.io/sunyuhui6/wesail:1.0（离线/内网请用 tar）
+#   不带来源参数时默认尝试拉取 ghcr.io/sunyuhui6/wesail:1.0（离线/内网请用 tar）
+#   sif 输出目录优先级：--sif-dir > 环境变量 SIF_DIR > $HOME/wesail_images
 #
 # 前提：
 #   - tar 方式：先在有 docker 的机器上 docker save -o wesail-1.0.tar wesail:1.0
@@ -19,8 +21,50 @@
 
 set -euo pipefail
 
+# ---- 参数解析：支持 --sif-dir <dir> / --sif-dir=<dir> 与位置参数 <source> ----
+SRC=""
+OPT_SIF_DIR=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --sif-dir)
+            if [ $# -lt 2 ] || [ -z "${2:-}" ]; then
+                echo "错误: --sif-dir 需要一个目录参数" >&2
+                exit 1
+            fi
+            OPT_SIF_DIR="$2"
+            shift 2
+            ;;
+        --sif-dir=*)
+            OPT_SIF_DIR="${1#--sif-dir=}"
+            if [ -z "$OPT_SIF_DIR" ]; then
+                echo "错误: --sif-dir 需要一个目录参数" >&2
+                exit 1
+            fi
+            shift
+            ;;
+        -h|--help)
+            echo "用法: bash prepare_singularity.sh [SOURCE] [--sif-dir DIR]"
+            echo "  SOURCE       本地 wesail-1.0.tar 路径，或镜像仓库名（默认 ghcr.io/sunyuhui6/wesail:1.0）"
+            echo "  --sif-dir    sif 输出目录（默认 \$SIF_DIR，否则 \$HOME/wesail_images）"
+            exit 0
+            ;;
+        -*)
+            echo "错误: 未知参数 $1（用 --help 查看用法）" >&2
+            exit 1
+            ;;
+        *)
+            if [ -n "$SRC" ]; then
+                echo "错误: 只能指定一个镜像来源（当前: $SRC 与 $1）" >&2
+                exit 1
+            fi
+            SRC="$1"
+            shift
+            ;;
+    esac
+done
+
 SIF_NAME="wesail_1.0.sif"
-SIF_DIR="${SIF_DIR:-$HOME/wesail_images}"
+SIF_DIR="${OPT_SIF_DIR:-${SIF_DIR:-$HOME/wesail_images}}"
 # sif 大小约 5GB，转换前要求目标分区至少剩余这么多（含缓冲）
 MIN_FREE_GB=6
 
@@ -62,7 +106,7 @@ echo "      export SINGULARITY_CACHEDIR=$CACHE_DIR"
 echo "      export APPTAINER_CACHEDIR=$CACHE_DIR"
 
 echo "==> [4/5] 确定镜像来源"
-SRC="${1:-}"
+echo "    sif 输出目录: $SIF_DIR"
 if [ -z "$SRC" ]; then
     echo "    未提供来源，默认按 registry 拉取 ghcr.io/sunyuhui6/wesail:1.0（离线/内网建议用 tar）"
     SRC="ghcr.io/sunyuhui6/wesail:1.0"
@@ -74,8 +118,8 @@ mkdir -p "$SIF_DIR"
 FREE_GB=$(df -BG --output=avail "$SIF_DIR" 2>/dev/null | tail -1 | tr -dc '0-9')
 if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
     echo "    错误: sif 输出目录 $SIF_DIR 所在分区仅剩 ${FREE_GB}GB，"
-    echo "          生成 sif 约需 ${MIN_FREE_GB}GB。请设置 SIF_DIR 指向更大分区后重试："
-    echo "            SIF_DIR=/data/wesail_images bash prepare_singularity.sh $SRC"
+    echo "          生成 sif 约需 ${MIN_FREE_GB}GB。请用 --sif-dir 指向更大分区后重试："
+    echo "            bash prepare_singularity.sh $SRC --sif-dir /data/wesail_images"
     exit 1
 fi
 
@@ -113,8 +157,8 @@ echo ""
 echo "    python run_wesail.py sample.list parameter.json /path/to/output_dir \\"
 echo "        --sif $SIF_PATH"
 echo ""
-echo "可选：自定义 singularity 镜像缓存目录（默认 ~/wesail_image_cache，会再占用约 5GB，"
+echo "可选：自定义 singularity 镜像缓存目录（默认 ~/images_cache，会再占用约 5GB，"
 echo "若 \$HOME 空间紧张请指向大分区）："
 echo "    python run_wesail.py sample.list parameter.json /path/to/output_dir \\"
-echo "        --sif $SIF_PATH --singularity-image-cache /data/wesail_image_cache"
+echo "        --sif $SIF_PATH --singularity-image-cache /data/images_cache"
 echo "=============================================================="
