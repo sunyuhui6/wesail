@@ -113,7 +113,7 @@ setsid nohup python run_wesail.py sample.list parameter.json /path/to/output_dir
 
 ### 2. 准备参考数据库（首次使用，跑一次即可）
 
-**首次使用 WeSail 时，建议先运行一次 `prepare_reference.py`**——它会一步生成运行所需的全部数据库文件（`.fai` / `.dict` / bwa-mem2 index），并生成一个 `parameter.json` 半成品。
+**首次使用 WeSail 时，建议先运行一次 `prepare_reference.py`**——它会一步生成运行所需的全部数据库文件（`.fai` / `.dict` / bwa-mem2 index / rtg SDF），并生成一个包含全部字段的 `parameter.json` 半成品。
 
 先下载参考基因组（**推荐 `GRCh38_no_alt.fa`**，也可跳过下载步骤，直接用本地已有的参考基因组）：
 
@@ -134,7 +134,7 @@ python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database
 python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif wesail_1.0.sif
 ```
 
-脚本会在 `/path/to/database` 下产出 `.fai`、`.dict`、bwa-mem2 index，并生成 `parameter.json`。
+脚本会把参考基因组复制为 `/path/to/database` 下的真实文件，并在该目录产出 `.fai`、`.dict`、bwa-mem2 index、`<参考名>.sdf` 目录，以及 `parameter.json`。
 
 > 该 `parameter.json` 是**半成品**：参考相关字段已自动填好，`wesail.proCov_bed` / `wesail.tarCov_bed` 为占位符，需你补充填写探针/靶区 bed，以及可选的 dbSNP / known indels / 真值集等。填完整后，**只要不更换参考基因组，这个 `parameter.json` 就无需再改**，后续每次运行只需更新 `sample.list` 即可。
 
@@ -153,7 +153,9 @@ python prepare_reference.py /path/to/GRCh38_no_alt.fa /path/to/database --sif we
 | `wesail.known_indels_vcf` | BQSR 已知 Indel 位点 VCF（可选，需配套 `.tbi`）。以 hg38 为例：[Mills_and_1000G_gold_standard.indels.hg38.vcf.gz](https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz)（Mills & 1000G 金标准） |
 | `wesail.truth_vcf` | 变异真值集 VCF（hap.py 评估用，可选，需配套 `.tbi`）。以 hg38 为例：[HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz)（GIAB **NIST v4.2.1** 的 **HG001 / NA12878 样本变异标准集**，在 `GRCh38_no_alt_analysis_set` 参考坐标系下生成） |
 | `wesail.truth_bed` | 真值集高置信区间 BED（high-confidence benchmark BED，hap.py 评估用，可选）。以 hg38 为例：[HG001_GRCh38_1_22_v4.2.1_benchmark.bed](https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/NA12878_HG001/NISTv4.2.1/GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.bed)（同属上述 GIAB NIST v4.2.1 HG001 / NA12878 标准集，`GRCh38_no_alt_analysis_set` 坐标系） |
-| `wesail.gene_gtf` / `gene_list` | 重点基因覆盖度（模块 6，可选） |
+| `wesail.ref_sdf_files` | hap.py（rtg vcfeval）所需的参考 SDF 目录内全部文件（由 `prepare_reference.py` 自动生成并填入；仅在启用真值集变异评估时生效） |
+| `wesail.gene_gtf` | 基因结构注释 GTF（重点基因覆盖度，模块 6，可选，需与 `wesail.gene_list` 同时提供）。以 hg38 为例：[hg38.refGene.gtf.gz](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/genes/hg38.refGene.gtf.gz) |
+| `wesail.gene_list` | 重点基因清单（每行一个基因名，模块 6，可选，需与 `wesail.gene_gtf` 同时提供；无通用下载地址，按试剂盒/项目需求自行整理） |
 | `wesail.somatic_mutation` | `"yes"` 开启 Somatic Mutation（模块 7，可选） |
 | `wesail.bwa_mem2_extra_params` | 比对额外参数（留空 = bwa-mem2 默认） |
 | `wesail.threads` / `hc_threads` | 每样本线程数 |
