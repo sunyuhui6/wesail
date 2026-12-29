@@ -196,10 +196,11 @@ workflow wesail {
         # 默认空字符串 = 完全用 bwa-mem2 默认参数（-k19/-B4/-O6/-E4 等, 自适应读长）。
         # 旧版在此写死 "-k31 -B15 -K100000000 -Y"（针对 PE150 调优）: 对 PE100 等短
         #   读长, -k31 种子过长会降低比对敏感性、漏检 read 末端(含变异) -> recall 偏低。
-        # 如需个性化, 在 parameter.json 里填完整参数串(单行、空格分隔), 例如:
-        #   "wesail.bwa_mem2_extra_params": "-k 31 -B 15 -K 100000000 -Y"
+        # 如需自定义, 在 parameter.json 里填完整参数串(单行、空格分隔, 填写即以所填
+        #   参数为准、替代 bwa-mem2 默认), 例如:
+        #   "wesail.bwa_mem2_params": "-k 31 -B 15 -K 100000000 -Y"
         # 留空 / 删键 = 用默认参数。
-        String bwa_mem2_extra_params = ""
+        String bwa_mem2_params = ""
 
         Int threads = 16
         Int hc_threads = 16
@@ -298,7 +299,7 @@ workflow wesail {
                 reference_fasta = reference_fasta,
                 bwa_index = bwa_mem2_index,
                 pl = read_group_pl,
-                bwa_mem2_extra_params = bwa_mem2_extra_params,
+                bwa_mem2_params = bwa_mem2_params,
                 threads = threads, memory_gb = memory_gb, docker = docker
         }
 
@@ -817,7 +818,7 @@ task Align {
         File reference_fasta
         Array[File] bwa_index
         String pl
-        String bwa_mem2_extra_params
+        String bwa_mem2_params
         Int threads
         Int memory_gb
         String docker
@@ -828,7 +829,7 @@ task Align {
         ln -sf ~{reference_fasta} ./$REFBASE
         for idx in ~{sep=" " bwa_index}; do ln -sf $idx .; done
 
-        bwa-mem2 mem -t ~{threads} ~{bwa_mem2_extra_params} \
+        bwa-mem2 mem -t ~{threads} ~{bwa_mem2_params} \
             -R "@RG\tID:~{sample_id}\tSM:~{sample_id}\tLB:lib1\tPL:~{pl}" \
             ./$REFBASE ~{fq1} ~{fq2} \
         | samtools fixmate -@ 4 -m - - \
