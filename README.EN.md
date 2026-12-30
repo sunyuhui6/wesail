@@ -87,7 +87,7 @@ setsid nohup python run_wesail.py sample.list parameter.json /path/to/output_dir
 
 ### 4. Inspect results
 
-The output directory contains:
+The output directory (`output_dir`) directly contains 4 deliverables:
 
 | File                | Description                             |
 | ------------------- | --------------------------------------- |
@@ -95,6 +95,20 @@ The output directory contains:
 | `report.EN.html`    | English web report (slim, core results) |
 | `merge_result.xlsx` | full-metric workbook + detail sheets    |
 | `all.metrics.tsv`   | full-metric TSV                         |
+
+Intermediate files (BAM / VCF / FASTQ) are under `output_dir/<timestamp>_wesail/` (the miniwdl engine run directory), organized as `call-<task>-<index>-<sample>*/out/`; `<id>` is the `sample_id` from `sample.list`, and `<index>` is the 0-based sample order.
+
+| Result you want | Location | Description |
+| --- | --- | --- |
+| Alignment BAM (sorted) | `call-Align-*/out/<id>.sort.bam` (`.sort.bam.bai`, `<id>.name.sort.bam`) | bwa-mem2 alignment + samtools sort |
+| **Deduplicated BAM (recommended)** | `call-BamQC-*/out/<id>.dedup.bam` (`.bai`) | MarkDuplicates output; on-target rate, depth/coverage, HsMetrics and gene coverage are all computed from this BAM |
+| BQSR BAM | `call-VariantCall-*/out/<id>.bqsr.bam` (`.bai`) | produced when `dbsnp_vcf` / `known_indels_vcf` are provided; otherwise identical to `dedup.bam` |
+| **Germline VCF (PASS, recommended)** | `call-VariantCall-*/out/<id>.pass.vcf.gz` (`.tbi`) | hard-filtered PASS variants; same directory also has `<id>.vcf.gz`, `<id>.filtered.vcf.gz`, `<id>.g.vcf.gz` |
+| Somatic mutation results (optional) | `call-SomaticVarscan-*/out/<id>.varscan.vcf` | generated when `somatic_mutation="true"`; `<id>.somatic.bam` is in the same directory |
+| Downsampled / cleaned FASTQ | `call-DownsampleFq-*/out/<id>.ds_1.fq.gz`, `<id>.ds_2.fq.gz`; `call-FastpQC-*/out/<id>.clean_1.fq.gz`, `<id>.clean_2.fq.gz` | reads after downsampling and fastp QC |
+| Coverage / on-target / GC / evaluation | `call-MosdepthCov-*/out/`, `call-CaptureRate-*/out/`, `call-HsMetrics-*/out/`, `call-GCBias-*/out/`, `call-HappyEval-*/out/`, `call-GeneCoverage-*/out/` | per-module statistics and plotting data |
+
+> The full run inputs, outputs manifest and log are in `output_dir/<timestamp>_wesail/inputs.json`, `outputs.json` and `workflow.log`; run configuration is in `output_dir/run_config/`.
 
 ---
 
