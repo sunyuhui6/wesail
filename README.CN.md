@@ -87,7 +87,7 @@ setsid nohup python run_wesail.py sample.list parameter.json /path/to/output_dir
 
 ### 4. 查看结果
 
-输出目录下得到：
+输出目录（`output_dir`）下直接得到 4 个交付文件：
 
 | 文件 | 说明 |
 |---|---|
@@ -95,6 +95,20 @@ setsid nohup python run_wesail.py sample.list parameter.json /path/to/output_dir
 | `report.EN.html` | 英文网页报告（精简，核心结果） |
 | `merge_result.xlsx` | 全指标大表 + 明细 sheet |
 | `all.metrics.tsv` | 全指标 TSV |
+
+各步骤的中间文件（BAM / VCF / FASTQ 等）位于 `output_dir/<时间戳>_wesail/`（miniwdl 引擎运行目录）下，按 `call-<任务名>-<序号>-<样本>*/out/` 组织；`<id>` 即 `sample.list` 中的 `sample_id`，`<序号>` 为样本在 `sample.list` 中的顺序（从 0 开始）：
+
+| 想找的结果 | 所在目录与文件 | 说明 |
+|---|---|---|
+| 比对结果（原始排序 BAM） | `call-Align-*/out/<id>.sort.bam`（`.sort.bam.bai`、`<id>.name.sort.bam`） | bwa-mem2 比对后 samtools 排序 |
+| **比对结果（去重后 BAM，推荐）** | `call-BamQC-*/out/<id>.dedup.bam`（`.bai`） | MarkDuplicates 去重；捕获率、覆盖度、HsMetrics、重点基因覆盖等统计均基于该 BAM |
+| BQSR 后 BAM | `call-VariantCall-*/out/<id>.bqsr.bam`（`.bai`） | 提供 `dbsnp_vcf` / `known_indels_vcf` 时生成；缺失时等同 `dedup.bam` |
+| **胚系变异 VCF（PASS 过滤，推荐）** | `call-VariantCall-*/out/<id>.pass.vcf.gz`（`.tbi`） | 硬过滤后 PASS 变异；同目录另有 `<id>.vcf.gz`、`<id>.filtered.vcf.gz`、`<id>.g.vcf.gz` |
+| 体细胞突变结果（可选） | `call-SomaticVarscan-*/out/<id>.varscan.vcf` | `somatic_mutation="true"` 时生成；同目录另有 `<id>.somatic.bam` |
+| 下采样 / 质控 FASTQ | `call-DownsampleFq-*/out/<id>.ds_1.fq.gz`、`<id>.ds_2.fq.gz`；`call-FastpQC-*/out/<id>.clean_1.fq.gz`、`<id>.clean_2.fq.gz` | 下采样及 fastp 质控后的 reads |
+| 覆盖度 / 捕获率 / GC / 变异评估 | `call-MosdepthCov-*/out/`、`call-CaptureRate-*/out/`、`call-HsMetrics-*/out/`、`call-GCBias-*/out/`、`call-HappyEval-*/out/`、`call-GeneCoverage-*/out/` | 各模块统计表与绘图数据 |
+
+> 本次运行的完整输入、输出清单与日志见 `output_dir/<时间戳>_wesail/inputs.json`、`outputs.json`、`workflow.log`；运行配置见 `output_dir/run_config/`。
 
 ---
 
